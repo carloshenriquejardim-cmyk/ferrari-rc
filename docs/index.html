@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Ferrari SF-25 Controle</title>
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:#140405;color:#fff;font-family:-apple-system,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;background:#a50d12}
+h1{font-size:18px;margin:0}#st{font-size:13px;opacity:.85}
+#con{margin:12px 16px;padding:14px;border:0;border-radius:12px;background:#ffd200;color:#000;font-weight:700;font-size:17px}
+.pad{flex:1;display:flex;justify-content:space-between;align-items:center;padding:16px;gap:16px}
+.grp{display:flex;gap:12px}.col{flex-direction:column}
+.b{width:96px;height:96px;border-radius:50%;border:2px solid #ffffff33;background:#2a0a0c;color:#fff;font-size:34px}
+.b.on{background:#d40000}
+.t{display:flex;gap:10px;justify-content:center;padding:0 16px 24px}
+.t button{flex:1;padding:14px;border-radius:12px;border:1px solid #ffffff33;background:#2a0a0c;color:#fff;font-size:15px}
+.t button.on{background:#ffd200;color:#000}
+</style></head><body>
+<header><h1>🏎️ SF-25</h1><span id="st">desconectado</span></header>
+<button id="con">Conectar ao carrinho</button>
+<button id="all" style="margin:0 16px;padding:10px;border-radius:12px;border:1px solid #ffd200;background:none;color:#ffd200">Não aparece? Mostrar TODOS os dispositivos</button>
+<div class="pad">
+  <div class="grp"><button class="b" data-k="left">◀</button><button class="b" data-k="right">▶</button></div>
+  <div class="grp col"><button class="b" data-k="fwd">▲</button><button class="b" data-k="back">▼</button></div>
+</div>
+<div id="hex" style="text-align:center;font:13px ui-monospace,monospace;opacity:.7">01 00 00 00 00 00 00 00</div>
+<div class="t">
+  <button data-t="light">💡 Luz</button><button data-h="turbo">🔥 Turbo</button>
+  <button data-h="donut">🌀 Giro</button><button data-t="mode">Modo 2</button>
+</div>
+<script>
+const SVC=0xfff0, CHR=0xfff1;
+const s={fwd:0,back:0,left:0,right:0,light:0,turbo:0,donut:0,mode:0};
+let ch=null, dev=null;
+const st=document.getElementById('st');
+function pkt(){return new Uint8Array([s.mode?2:1,s.fwd,s.fwd?0:s.back,s.left,s.left?0:s.right,s.light,s.turbo,s.donut]);}
+let busy=false;
+async function send(){ if(!ch||busy)return; busy=true;
+  try{await ch.writeValueWithoutResponse(pkt());}catch(e){} busy=false; }
+setInterval(()=>{document.getElementById('hex').textContent=[...pkt()].map(b=>b.toString(16).padStart(2,'0')).join(' ');send();},50);
+async function conectar(todos){
+  if(!navigator.bluetooth){alert('No iPhone, abra esta página no app Bluefy (Safari não tem Bluetooth).');return;}
+  try{
+    const opt=[SVC,0x180f];
+    dev=await navigator.bluetooth.requestDevice(todos?{acceptAllDevices:true,optionalServices:opt}
+      :{filters:[{namePrefix:'SL-'},{namePrefix:'SL'},{namePrefix:'Shell'},{namePrefix:'QCAR'},{services:[SVC]}],optionalServices:opt});
+    st.textContent='conectando…';
+    const g=await dev.gatt.connect();
+    ch=await (await g.getPrimaryService(SVC)).getCharacteristic(CHR);
+    st.textContent='✅ '+dev.name;
+    dev.addEventListener('gattserverdisconnected',()=>{ch=null;st.textContent='desconectado';});
+    try{const b=await (await g.getPrimaryService(0x180f)).getCharacteristic(0x2a19);
+      b.addEventListener('characteristicvaluechanged',e=>st.textContent='✅ '+dev.name+' · 🔋'+e.target.value.getUint8(0)+'%');
+      await b.startNotifications();}catch(e){}
+  }catch(e){st.textContent='erro: '+e.message;}
+}
+document.getElementById('con').onclick=()=>conectar(false);
+document.getElementById('all').onclick=()=>conectar(true);
+function hold(el,k){
+  const on=e=>{e.preventDefault();s[k]=1;el.classList.add('on');send();};
+  const off=e=>{e.preventDefault();s[k]=0;el.classList.remove('on');send();};
+  el.addEventListener('touchstart',on);el.addEventListener('touchend',off);el.addEventListener('touchcancel',off);
+  el.addEventListener('mousedown',on);el.addEventListener('mouseup',off);el.addEventListener('mouseleave',off);
+}
+document.querySelectorAll('[data-k]').forEach(b=>hold(b,b.dataset.k));
+document.querySelectorAll('[data-h]').forEach(b=>hold(b,b.dataset.h));
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;s[k]^=1;b.classList.toggle('on',!!s[k]);});
+const keys={ArrowUp:'fwd',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right',' ':'turbo'};
+addEventListener('keydown',e=>{if(keys[e.key])s[keys[e.key]]=1;});
+addEventListener('keyup',e=>{if(keys[e.key])s[keys[e.key]]=0;});
+</script></body></html>
