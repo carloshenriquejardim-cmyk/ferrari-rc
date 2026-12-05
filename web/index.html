@@ -22,6 +22,7 @@ h1{font-size:18px;margin:0}#st{font-size:13px;opacity:.85}
   <div class="grp"><button class="b" data-k="left">◀</button><button class="b" data-k="right">▶</button></div>
   <div class="grp col"><button class="b" data-k="fwd">▲</button><button class="b" data-k="back">▼</button></div>
 </div>
+<div id="hex" style="text-align:center;font:13px ui-monospace,monospace;opacity:.7">01 00 00 00 00 00 00 00</div>
 <div class="t">
   <button data-t="light">💡 Luz</button><button data-h="turbo">🔥 Turbo</button>
   <button data-h="donut">🌀 Giro</button><button data-t="mode">Modo 2</button>
@@ -35,7 +36,7 @@ function pkt(){return new Uint8Array([s.mode?2:1,s.fwd,s.fwd?0:s.back,s.left,s.l
 let busy=false;
 async function send(){ if(!ch||busy)return; busy=true;
   try{await ch.writeValueWithoutResponse(pkt());}catch(e){} busy=false; }
-setInterval(send,50);
+setInterval(()=>{document.getElementById('hex').textContent=[...pkt()].map(b=>b.toString(16).padStart(2,'0')).join(' ');send();},50);
 document.getElementById('con').onclick=async()=>{
   if(!navigator.bluetooth){alert('No iPhone, abra esta página no app Bluefy (Safari não tem Bluetooth).');return;}
   try{
