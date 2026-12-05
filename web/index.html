@@ -29,30 +29,32 @@ h1{font-size:18px;margin:0}#st{font-size:13px;opacity:.85}
   <button data-h="donut">🌀 Giro</button><button data-t="mode">Modo 2</button>
 </div>
 <script>
-const SVC=0xfff0, CHR=0xfff1;
+const SVC='0000fff0-0000-1000-8000-00805f9b34fb', CHR='0000fff1-0000-1000-8000-00805f9b34fb', BAT='0000180f-0000-1000-8000-00805f9b34fb', BATC='00002a19-0000-1000-8000-00805f9b34fb';
+function msg(e){return (e&&(e.message||e.name))||String(e);}
 const s={fwd:0,back:0,left:0,right:0,light:0,turbo:0,donut:0,mode:0};
 let ch=null, dev=null;
 const st=document.getElementById('st');
 function pkt(){return new Uint8Array([s.mode?2:1,s.fwd,s.fwd?0:s.back,s.left,s.left?0:s.right,s.light,s.turbo,s.donut]);}
 let busy=false;
 async function send(){ if(!ch||busy)return; busy=true;
-  try{await ch.writeValueWithoutResponse(pkt());}catch(e){} busy=false; }
+  try{ if(ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(pkt()); else await ch.writeValue(pkt()); }catch(e){st.textContent='falha ao enviar: '+msg(e);} busy=false; }
 setInterval(()=>{document.getElementById('hex').textContent=[...pkt()].map(b=>b.toString(16).padStart(2,'0')).join(' ');send();},50);
 async function conectar(todos){
   if(!navigator.bluetooth){alert('No iPhone, abra esta página no app Bluefy (Safari não tem Bluetooth).');return;}
   try{
-    const opt=[SVC,0x180f];
+    const opt=[SVC,BAT];
     dev=await navigator.bluetooth.requestDevice(todos?{acceptAllDevices:true,optionalServices:opt}
-      :{filters:[{namePrefix:'SL-'},{namePrefix:'SL'},{namePrefix:'Shell'},{namePrefix:'QCAR'},{services:[SVC]}],optionalServices:opt});
-    st.textContent='conectando…';
+      :{filters:[{namePrefix:'SL'},{namePrefix:'Shell'},{services:[SVC]}],optionalServices:opt});
+    st.textContent='conectando a '+(dev.name||'dispositivo')+'…';
     const g=await dev.gatt.connect();
+    st.textContent='procurando controle…';
     ch=await (await g.getPrimaryService(SVC)).getCharacteristic(CHR);
     st.textContent='✅ '+dev.name;
     dev.addEventListener('gattserverdisconnected',()=>{ch=null;st.textContent='desconectado';});
-    try{const b=await (await g.getPrimaryService(0x180f)).getCharacteristic(0x2a19);
+    try{const b=await (await g.getPrimaryService(BAT)).getCharacteristic(BATC);
       b.addEventListener('characteristicvaluechanged',e=>st.textContent='✅ '+dev.name+' · 🔋'+e.target.value.getUint8(0)+'%');
       await b.startNotifications();}catch(e){}
-  }catch(e){st.textContent='erro: '+e.message;}
+  }catch(e){st.textContent=(e&&e.name==='NotFoundError')?'nenhum carrinho escolhido – tente “Mostrar TODOS”':'erro: '+msg(e);}
 }
 document.getElementById('con').onclick=()=>conectar(false);
 document.getElementById('all').onclick=()=>conectar(true);
