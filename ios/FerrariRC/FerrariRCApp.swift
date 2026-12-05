@@ -10,8 +10,8 @@ final class Car: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeriphe
     static let batSvc = CBUUID(string: "180F"), batChr = CBUUID(string: "2A19")
     @Published var status = "Procurando carrinho…"
     @Published var battery: Int?
-    var fwd = false, back = false, left = false, right = false, turbo = false, donut = false
-    @Published var light = false, mode2 = false
+    var fwd = false, back = false, left = false, right = false, donut = false
+    @Published var light = false, mode2 = false, turbo = false
     private var cm: CBCentralManager!
     private var p: CBPeripheral?
     private var c: CBCharacteristic?
@@ -103,7 +103,7 @@ struct ContentView: View {
                 Spacer()
                 HStack(spacing: 10) {
                     Toggle("💡 Luz", isOn: $car.light).toggleStyle(.button)
-                    HoldButton(symbol: "flame.fill") { car.turbo = $0 }.scaleEffect(0.6)
+                    Toggle("🔥 Turbo", isOn: $car.turbo).toggleStyle(.button)
                     HoldButton(symbol: "arrow.triangle.2.circlepath") { car.donut = $0 }.scaleEffect(0.6)
                     Toggle("Modo 2", isOn: $car.mode2).toggleStyle(.button)
                 }.tint(.yellow).padding(.bottom)
