@@ -37,7 +37,8 @@ final class Car: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeriphe
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = peripheral.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? ""
-        guard name.hasPrefix("SL-") else { return }
+        let uuids = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+        guard name.hasPrefix("SL") || name.hasPrefix("Shell") || uuids.contains(Car.svc) else { return }
         central.stopScan(); p = peripheral; peripheral.delegate = self
         status = "Conectando a \(name)…"; central.connect(peripheral)
     }

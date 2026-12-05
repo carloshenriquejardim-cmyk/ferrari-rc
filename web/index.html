@@ -18,6 +18,7 @@ h1{font-size:18px;margin:0}#st{font-size:13px;opacity:.85}
 </style></head><body>
 <header><h1>🏎️ SF-25</h1><span id="st">desconectado</span></header>
 <button id="con">Conectar ao carrinho</button>
+<button id="all" style="margin:0 16px;padding:10px;border-radius:12px;border:1px solid #ffd200;background:none;color:#ffd200">Não aparece? Mostrar TODOS os dispositivos</button>
 <div class="pad">
   <div class="grp"><button class="b" data-k="left">◀</button><button class="b" data-k="right">▶</button></div>
   <div class="grp col"><button class="b" data-k="fwd">▲</button><button class="b" data-k="back">▼</button></div>
@@ -37,10 +38,12 @@ let busy=false;
 async function send(){ if(!ch||busy)return; busy=true;
   try{await ch.writeValueWithoutResponse(pkt());}catch(e){} busy=false; }
 setInterval(()=>{document.getElementById('hex').textContent=[...pkt()].map(b=>b.toString(16).padStart(2,'0')).join(' ');send();},50);
-document.getElementById('con').onclick=async()=>{
+async function conectar(todos){
   if(!navigator.bluetooth){alert('No iPhone, abra esta página no app Bluefy (Safari não tem Bluetooth).');return;}
   try{
-    dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'SL-'}],optionalServices:[SVC,0x180f]});
+    const opt=[SVC,0x180f];
+    dev=await navigator.bluetooth.requestDevice(todos?{acceptAllDevices:true,optionalServices:opt}
+      :{filters:[{namePrefix:'SL-'},{namePrefix:'SL'},{namePrefix:'Shell'},{namePrefix:'QCAR'},{services:[SVC]}],optionalServices:opt});
     st.textContent='conectando…';
     const g=await dev.gatt.connect();
     ch=await (await g.getPrimaryService(SVC)).getCharacteristic(CHR);
@@ -50,7 +53,9 @@ document.getElementById('con').onclick=async()=>{
       b.addEventListener('characteristicvaluechanged',e=>st.textContent='✅ '+dev.name+' · 🔋'+e.target.value.getUint8(0)+'%');
       await b.startNotifications();}catch(e){}
   }catch(e){st.textContent='erro: '+e.message;}
-};
+}
+document.getElementById('con').onclick=()=>conectar(false);
+document.getElementById('all').onclick=()=>conectar(true);
 function hold(el,k){
   const on=e=>{e.preventDefault();s[k]=1;el.classList.add('on');send();};
   const off=e=>{e.preventDefault();s[k]=0;el.classList.remove('on');send();};
